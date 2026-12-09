@@ -122,14 +122,23 @@
           Click spin below. Once the wheel stops, your match locks permanently.
         </p>
 
-        <div class="relative w-[290px] h-[290px] sm:w-[360px] sm:h-[360px] mx-auto mb-7 select-none">
-          <div class="wheel-pointer absolute -top-3.5 left-1/2 -translate-x-1/2 z-20">
-            <svg width="34" height="38" viewBox="0 0 34 38" fill="none">
-              <path d="M17 38L2 6C0.8 3.4 2.7 0.5 5.6 0.5H28.4C31.3 0.5 33.2 3.4 32 6L17 38Z" fill="#0F172A" stroke="#FFFFFF" stroke-width="2.5"/>
+        <div class="relative w-[300px] h-[300px] sm:w-[375px] sm:h-[375px] mx-auto mb-7 select-none">
+          <!-- Outer soft ambient glow -->
+          <div class="absolute -inset-2 rounded-full bg-gradient-to-tr from-[#D92B3A]/15 via-[#CFA346]/20 to-[#14532D]/15 blur-xl pointer-events-none"></div>
+
+          <!-- Champagne Gold & Obsidian Pointer -->
+          <div class="wheel-pointer absolute -top-4 left-1/2 -translate-x-1/2 z-20">
+            <svg width="38" height="44" viewBox="0 0 38 44" fill="none">
+              <path d="M19 43L3 8C1.6 4.9 3.9 1.5 7.3 1.5H30.7C34.1 1.5 36.4 4.9 35 8L19 43Z" fill="#0F172A" stroke="#E8C670" stroke-width="3"/>
+              <circle cx="19" cy="11" r="3.5" fill="#E8C670"/>
             </svg>
           </div>
-          <canvas id="wheelCanvas" width="760" height="760" class="w-full h-full rounded-full shadow-xl border-4 border-slate-900"></canvas>
-          <div class="absolute inset-0 m-auto w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-white border-4 border-slate-900 shadow-lg flex items-center justify-center z-10 text-2xl">
+
+          <!-- Wheel Canvas -->
+          <canvas id="wheelCanvas" width="800" height="800" class="relative w-full h-full rounded-full shadow-[0_22px_50px_-12px_rgba(15,23,42,0.32)]"></canvas>
+
+          <!-- Luxury Center Medallion -->
+          <div class="absolute inset-0 m-auto w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-b from-[#0F172A] to-[#1E293B] border-[3.5px] border-[#E8C670] shadow-[0_8px_20px_rgba(15,23,42,0.45)] flex items-center justify-center z-10 text-2xl">
             🎄
           </div>
         </div>
@@ -282,10 +291,21 @@
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     const SLICE_STYLES = [
-      { bg: '#D92B3A', text: '#FFFFFF' }, // Crimson Red
-      { bg: '#FFFFFF', text: '#0F172A' }, // Crisp White
-      { bg: '#14532D', text: '#FFFFFF' }  // Pine Green
+      { inner: '#E03544', outer: '#B81D2A', text: '#FFFFFF' }, // Crimson Velvet
+      { inner: '#F3D88B', outer: '#CFA346', text: '#0F172A' }, // Champagne Gold
+      { inner: '#196438', outer: '#0F3F22', text: '#FFFDF9' }, // Deep Pine
+      { inner: '#FFFFFF', outer: '#EFE9DC', text: '#0F172A' }, // Warm Alabaster
+      { inner: '#9F1742', outer: '#6E0D2C', text: '#FCE7B2' }, // Mulled Cranberry
+      { inner: '#387D5E', outer: '#21523C', text: '#FFFDF9' }  // Eucalyptus Sage
     ];
+
+    function getSliceStyle(index, total) {
+      // Prevent the last slice (index 12 of 13) from matching index 0
+      if (index === total - 1 && total % SLICE_STYLES.length === 1) {
+        return SLICE_STYLES[1]; // Champagne Gold bridge
+      }
+      return SLICE_STYLES[index % SLICE_STYLES.length];
+    }
 
     let liveState = {
       settings: 'Budget: R50 | Date: 13 December 2026',
@@ -443,7 +463,8 @@
       const ctx = canvas.getContext('2d');
       const cx = canvas.width / 2;
       const cy = canvas.height / 2;
-      const radius = cx - 10;
+      const outerRimRadius = cx - 6;
+      const wheelRadius = cx - 22;
       const items = liveState.participants;
       const count = items.length;
       if (!count) return;
@@ -451,30 +472,67 @@
 
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
+      // 1. Outer Obsidian & Metallic Gold Bezel
+      ctx.beginPath();
+      ctx.arc(cx, cy, outerRimRadius, 0, 2 * Math.PI);
+      ctx.fillStyle = '#0F172A';
+      ctx.fill();
+
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#E8C670';
+      ctx.stroke();
+
+      // 2. Draw Luxury Gradient Slices
       for (let i = 0; i < count; i++) {
         const startAngle = rotation + i * arc;
         const endAngle = startAngle + arc;
-        const style = SLICE_STYLES[i % SLICE_STYLES.length];
+        const style = getSliceStyle(i, count);
+
+        const grad = ctx.createRadialGradient(cx, cy, 45, cx, cy, wheelRadius);
+        grad.addColorStop(0, style.inner);
+        grad.addColorStop(1, style.outer);
 
         ctx.beginPath();
         ctx.moveTo(cx, cy);
-        ctx.arc(cx, cy, radius, startAngle, endAngle);
+        ctx.arc(cx, cy, wheelRadius, startAngle, endAngle);
         ctx.closePath();
-        ctx.fillStyle = style.bg;
+        ctx.fillStyle = grad;
         ctx.fill();
 
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = '#0F172A';
+        // Crisp Champagne Divider Line
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = 'rgba(232, 198, 112, 0.65)';
         ctx.stroke();
 
+        // Participant Name Typography
         ctx.save();
         ctx.translate(cx, cy);
         ctx.rotate(startAngle + arc / 2);
         ctx.textAlign = 'right';
         ctx.fillStyle = style.text;
         ctx.font = '800 26px "Plus Jakarta Sans", sans-serif';
-        ctx.fillText(items[i].name, radius - 38, 9);
+        ctx.shadowColor = style.text === '#0F172A' ? 'rgba(255,255,255,0.35)' : 'rgba(15,23,42,0.35)';
+        ctx.shadowBlur = 4;
+        ctx.fillText(items[i].name, wheelRadius - 36, 9);
         ctx.restore();
+      }
+
+      // 3. Inner Gold Ring & Bezel Brass Pins (between each slice)
+      ctx.beginPath();
+      ctx.arc(cx, cy, wheelRadius, 0, 2 * Math.PI);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#E8C670';
+      ctx.stroke();
+
+      for (let i = 0; i < count; i++) {
+        const pinAngle = rotation + i * arc;
+        const px = cx + Math.cos(pinAngle) * (wheelRadius + 8);
+        const py = cy + Math.sin(pinAngle) * (wheelRadius + 8);
+
+        ctx.beginPath();
+        ctx.arc(px, py, 4.5, 0, 2 * Math.PI);
+        ctx.fillStyle = i % 2 === 0 ? '#E8C670' : '#FFFFFF';
+        ctx.fill();
       }
     }
 
