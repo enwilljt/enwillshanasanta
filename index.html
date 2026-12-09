@@ -49,7 +49,7 @@
 
     <div class="flex items-center gap-2">
       <button id="backToEntryBtn" onclick="returnToEntry()" class="hidden text-xs font-bold px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition">
-        ← Back to Wheel
+        ← Enter Another Code
       </button>
       <button id="backToWheelFromAdminBtn" onclick="exitAdminToWheel()" class="hidden text-xs font-bold px-3.5 py-2.5 rounded-xl bg-[#14532D] hover:bg-[#0f3f22] text-white transition">
         🎡 Back to Wheel
@@ -85,7 +85,7 @@
           <input
             id="codeInput"
             type="text"
-            maxlength="8"
+            maxlength="12"
             placeholder="e.g. JAM205"
             autocomplete="off"
             class="w-full text-center uppercase tracking-[0.26em] text-xl font-extrabold py-3.5 px-4 rounded-2xl bg-slate-50 border-2 border-slate-200 focus:border-[#D92B3A] focus:bg-white focus:outline-none text-slate-900 placeholder:text-slate-400 placeholder:tracking-normal placeholder:text-sm placeholder:font-medium transition"
@@ -154,6 +154,13 @@
           <p class="mt-2.5 text-[11px] text-slate-400">
             Code <span id="lockedCodeSpan" class="font-mono font-bold text-slate-600"></span> is permanently locked. Screenshot this card!
           </p>
+          <button
+            type="button"
+            onclick="returnToEntry()"
+            class="mt-4 inline-flex items-center justify-center px-4 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold transition"
+          >
+            ← Enter Another Code
+          </button>
         </div>
       </div>
     </section>
@@ -318,12 +325,14 @@
         if (!document.getElementById('adminView').classList.contains('hidden')) {
           renderAdminTable();
         }
+        return true;
       } catch (err) {
         document.getElementById('loadingBanner').innerHTML = `
           <div class="text-2xl mb-2">⚠️</div>
           <p class="text-sm font-bold text-[#D92B3A]">Supabase Setup Needed</p>
           <p class="text-xs text-slate-600 mt-1">${err.message}</p>
         `;
+        return false;
       }
     }
 
@@ -348,7 +357,7 @@
 
     async function handleCodeSubmit(e) {
       e.preventDefault();
-      const code = document.getElementById('codeInput').value.trim().toUpperCase();
+      const code = document.getElementById('codeInput').value.replace(/[^a-z0-9]/gi, '').toUpperCase();
       const errEl = document.getElementById('codeError');
       const btn = document.getElementById('unlockBtn');
 
@@ -357,9 +366,15 @@
       btn.disabled = true;
       btn.textContent = 'Checking Code...';
 
-      await loadDatabase(false);
+      const ok = await loadDatabase(false);
       btn.disabled = false;
       btn.textContent = 'Unlock My Wheel →';
+
+      if (!ok && liveState.participants.length === 0) {
+        errEl.textContent = 'Could not reach database. Please check your connection and try again.';
+        errEl.classList.remove('hidden');
+        return;
+      }
 
       const person = liveState.participants.find(p => p.code.toUpperCase() === code);
       if (!person) {
@@ -374,7 +389,8 @@
 
     function openWheelForParticipant(person) {
       document.getElementById('participantNameBadge').textContent = person.name;
-      document.getElementById('participantFirstName').textContent = person.name.split(' ')[0];
+      const firstNameEl = document.getElementById('participantFirstName');
+      if (firstNameEl) firstNameEl.textContent = person.name.split(' ')[0];
       document.getElementById('lockedCodeSpan').textContent = person.code;
       document.getElementById('eventNotesDisplay').textContent = liveState.settings;
 
@@ -410,6 +426,7 @@
       if (isSpinning) return;
       activeParticipant = null;
       document.getElementById('codeInput').value = '';
+      document.getElementById('codeError').classList.add('hidden');
       switchView('entry');
     }
 
