@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Secret Santa 2026 — Official Draw</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: #FAFAFA;
+      color: #0F172A;
+      min-height: 100vh;
+      margin: 0;
+    }
+    .serif-display { font-family: 'Cormorant Garamond', serif; }
+    .card-surface {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      box-shadow: 0 20px 45px -15px rgba(15, 23, 42, 0.08);
+    }
+    .wheel-pointer { filter: drop-shadow(0 6px 10px rgba(15, 23, 42, 0.28)); }
+    @keyframes pulseCrimson {
+      0%, 100% { box-shadow: 0 10px 25px -5px rgba(217, 43, 58, 0.4); }
+      50% { box-shadow: 0 14px 34px -3px rgba(217, 43, 58, 0.75); }
+    }
+    .btn-crimson:not(:disabled) { animation: pulseCrimson 2.4s infinite; }
+  </style>
+</head>
+<body class="antialiased selection:bg-[#D92B3A] selection:text-white">
+
+  <!-- Header -->
+  <header class="w-full max-w-5xl mx-auto px-4 sm:px-6 pt-5 pb-3 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-2xl bg-[#D92B3A] text-white flex items-center justify-center text-lg shadow-md">🎁</div>
+      <div>
+        <h1 class="serif-display font-bold text-xl sm:text-2xl tracking-tight text-slate-900 leading-none">
+          Secret Santa 2026
+        </h1>
+        <p class="text-[11px] font-semibold text-[#14532D] mt-0.5 flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-600 inline-block"></span>
+          <span>Live Database Synced</span>
+        </p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button id="backToEntryBtn" onclick="returnToEntry()" class="hidden text-xs font-bold px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition">
+        ← Back to Wheel
+      </button>
+      <button id="backToWheelFromAdminBtn" onclick="exitAdminToWheel()" class="hidden text-xs font-bold px-3.5 py-2.5 rounded-xl bg-[#14532D] hover:bg-[#0f3f22] text-white transition">
+        🎡 Back to Wheel
+      </button>
+      <button onclick="openAdminModal()" class="text-xs font-bold px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white transition flex items-center gap-1.5 shadow-sm">
+        <span>🔐</span> Organizer
+      </button>
+    </div>
+  </header>
+
+  <main class="w-full max-w-5xl mx-auto px-4 sm:px-6 py-4 sm:py-6">
+
+    <!-- Loading Banner -->
+    <div id="loadingBanner" class="max-w-md mx-auto my-8 card-surface rounded-3xl p-8 text-center">
+      <div class="w-10 h-10 border-4 border-[#D92B3A] border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+      <p class="text-sm font-bold text-slate-800">Connecting to Secret Santa Database...</p>
+    </div>
+
+    <!-- VIEW 1: INVITE CODE ENTRY -->
+    <section id="entryView" class="hidden max-w-md mx-auto mt-4 sm:mt-8 card-surface rounded-3xl p-7 sm:p-9 text-center">
+      <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#14532D]/10 text-[#14532D] text-[11px] font-extrabold uppercase tracking-wider mb-4">
+        Official Gift Exchange
+      </div>
+      <h2 class="serif-display text-3xl sm:text-4xl font-bold text-slate-900 mb-2">
+        Enter Your Invite Code
+      </h2>
+      <p class="text-sm text-slate-500 mb-6 leading-relaxed">
+        Enter your personal master Invite Code below. You get <strong class="text-slate-900">1 spin only</strong>—once spun, your match is permanently locked.
+      </p>
+
+      <form onsubmit="handleCodeSubmit(event)" class="space-y-4">
+        <div>
+          <input
+            id="codeInput"
+            type="text"
+            maxlength="8"
+            placeholder="e.g. JAM205"
+            autocomplete="off"
+            class="w-full text-center uppercase tracking-[0.26em] text-xl font-extrabold py-3.5 px-4 rounded-2xl bg-slate-50 border-2 border-slate-200 focus:border-[#D92B3A] focus:bg-white focus:outline-none text-slate-900 placeholder:text-slate-400 placeholder:tracking-normal placeholder:text-sm placeholder:font-medium transition"
+          />
+          <p id="codeError" class="hidden text-xs text-[#D92B3A] font-semibold mt-2"></p>
+        </div>
+
+        <button
+          id="unlockBtn"
+          type="submit"
+          class="btn-crimson w-full py-4 px-6 rounded-2xl bg-[#D92B3A] hover:bg-[#be2230] text-white font-extrabold text-sm tracking-wide transition transform active:scale-[0.99]"
+        >
+          Unlock My Wheel →
+        </button>
+      </form>
+
+      <div id="entrySettingsPill" class="mt-6 pt-5 border-t border-slate-100 text-xs font-semibold text-[#14532D]">
+        Budget: R50 | Date: 13 December 2026
+      </div>
+    </section>
+
+    <!-- VIEW 2: SPINNING WHEEL -->
+    <section id="wheelView" class="hidden max-w-xl mx-auto mt-2 text-center">
+      <div class="card-surface rounded-3xl p-6 sm:p-9">
+        <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#14532D]/10 text-[#14532D] text-xs font-bold mb-3">
+          <span>✓ Verified Participant:</span>
+          <span id="participantNameBadge" class="font-extrabold"></span>
+        </div>
+
+        <h2 id="wheelPromptTitle" class="serif-display text-3xl sm:text-4xl font-bold text-slate-900 mb-1.5">
+          Ready to Spin, <span id="participantFirstName" class="text-[#D92B3A]"></span>?
+        </h2>
+        <p id="wheelPromptSub" class="text-xs sm:text-sm text-slate-500 mb-6">
+          Click spin below. Once the wheel stops, your match locks permanently.
+        </p>
+
+        <div class="relative w-[290px] h-[290px] sm:w-[360px] sm:h-[360px] mx-auto mb-7 select-none">
+          <div class="wheel-pointer absolute -top-3.5 left-1/2 -translate-x-1/2 z-20">
+            <svg width="34" height="38" viewBox="0 0 34 38" fill="none">
+              <path d="M17 38L2 6C0.8 3.4 2.7 0.5 5.6 0.5H28.4C31.3 0.5 33.2 3.4 32 6L17 38Z" fill="#0F172A" stroke="#FFFFFF" stroke-width="2.5"/>
+            </svg>
+          </div>
+          <canvas id="wheelCanvas" width="760" height="760" class="w-full h-full rounded-full shadow-xl border-4 border-slate-900"></canvas>
+          <div class="absolute inset-0 m-auto w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-white border-4 border-slate-900 shadow-lg flex items-center justify-center z-10 text-2xl">
+            🎄
+          </div>
+        </div>
+
+        <div id="spinActionArea">
+          <button
+            id="spinBtn"
+            onclick="triggerSpin()"
+            class="btn-crimson w-full sm:w-auto min-w-[250px] py-4 px-8 rounded-2xl bg-[#D92B3A] hover:bg-[#be2230] disabled:opacity-50 disabled:cursor-not-allowed text-white font-extrabold text-base tracking-wide transition transform active:scale-95"
+          >
+            SPIN THE WHEEL 🎡
+          </button>
+        </div>
+
+        <div id="resultCard" class="hidden mt-4 p-6 sm:p-7 rounded-2xl bg-slate-50 border-2 border-[#14532D]/30">
+          <div class="text-[11px] uppercase tracking-widest text-[#14532D] font-extrabold mb-1">
+            🔒 Official Locked Match
+          </div>
+          <p class="text-xs text-slate-500 mb-2">You are buying a Secret Santa gift for:</p>
+          <div id="recipientNameDisplay" class="serif-display text-4xl sm:text-5xl font-bold text-[#D92B3A] py-1">—</div>
+          <div id="eventNotesDisplay" class="mt-4 pt-3.5 border-t border-slate-200 text-xs font-bold text-slate-700"></div>
+          <p class="mt-2.5 text-[11px] text-slate-400">
+            Code <span id="lockedCodeSpan" class="font-mono font-bold text-slate-600"></span> is permanently locked. Screenshot this card!
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: ORGANIZER BACK OFFICE -->
+    <section id="adminView" class="hidden space-y-6">
+      <div class="card-surface rounded-3xl p-6 sm:p-8">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-200">
+          <div>
+            <span class="px-2.5 py-1 rounded-md bg-[#D92B3A]/10 text-[#D92B3A] text-[11px] font-extrabold uppercase tracking-wider">
+              Organizer Back Office
+            </span>
+            <h2 class="serif-display text-2xl sm:text-3xl font-bold text-slate-900 mt-1">
+              Live Master Roster & Lock Status
+            </h2>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="loadDatabase(true)" class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">
+              ↻ Refresh Live
+            </button>
+            <button onclick="resetAllSpinsDb()" class="px-3.5 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold transition">
+              Reset Spins
+            </button>
+          </div>
+        </div>
+
+        <!-- KPIs -->
+        <div class="grid grid-cols-3 gap-3 my-5">
+          <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
+            <div class="text-xs font-semibold text-slate-500">Total Crew</div>
+            <div id="statTotal" class="text-2xl font-extrabold text-slate-900 mt-0.5">13</div>
+          </div>
+          <div class="p-4 rounded-2xl bg-[#14532D]/5 border border-[#14532D]/20">
+            <div class="text-xs font-semibold text-[#14532D]">Spun & Locked</div>
+            <div id="statSpun" class="text-2xl font-extrabold text-[#14532D] mt-0.5">0</div>
+          </div>
+          <div class="p-4 rounded-2xl bg-[#D92B3A]/5 border border-[#D92B3A]/20">
+            <div class="text-xs font-semibold text-[#D92B3A]">Pending</div>
+            <div id="statPending" class="text-2xl font-extrabold text-[#D92B3A] mt-0.5">13</div>
+          </div>
+        </div>
+
+        <!-- Settings Editor -->
+        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 mb-6 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+          <div class="flex-1">
+            <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">
+              Event Budget & Date (Saved to Supabase)
+            </label>
+            <input
+              id="adminSettingsInput"
+              type="text"
+              class="w-full px-3.5 py-2 rounded-xl bg-white border border-slate-300 text-sm font-semibold text-slate-900 focus:border-[#14532D] focus:outline-none"
+            />
+          </div>
+          <div class="flex gap-2 sm:pt-5">
+            <button onclick="saveSettingsDb()" class="px-4 py-2.5 rounded-xl bg-[#14532D] hover:bg-[#0f3f22] text-white text-xs font-extrabold transition">
+              💾 Save Details
+            </button>
+            <button onclick="copyMasterList()" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold transition">
+              📄 Copy Roster
+            </button>
+          </div>
+        </div>
+
+        <!-- Master Table -->
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
+                <th class="py-3 px-3">Participant</th>
+                <th class="py-3 px-3">Master Code</th>
+                <th class="py-3 px-3">Live Status</th>
+                <th class="py-3 px-3">Buying Gift For</th>
+                <th class="py-3 px-3 text-right">WhatsApp Invite</th>
+              </tr>
+            </thead>
+            <tbody id="rosterTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ORGANIZER PIN MODAL -->
+  <div id="pinModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="card-surface max-w-xs w-full rounded-3xl p-6 text-center">
+      <div class="text-2xl mb-2">🔐</div>
+      <h3 class="serif-display text-2xl font-bold text-slate-900 mb-1">Organizer Access</h3>
+      <p class="text-xs text-slate-500 mb-4">Enter your organizer PIN to view live locks.</p>
+      <form onsubmit="verifyAdminPin(event)" class="space-y-3">
+        <input
+          id="pinInput"
+          type="password"
+          inputmode="numeric"
+          maxlength="6"
+          placeholder="••••"
+          class="w-full text-center tracking-[0.4em] text-xl font-bold py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 focus:border-[#D92B3A] focus:outline-none"
+        />
+        <p id="pinError" class="hidden text-xs text-[#D92B3A] font-semibold">Incorrect PIN.</p>
+        <div class="flex gap-2 pt-1">
+          <button type="button" onclick="closeAdminModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Cancel</button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-[#D92B3A] text-white text-xs font-extrabold">Unlock</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-full bg-slate-900 text-xs font-bold text-white shadow-xl"></div>
+
+  <script>
+    // =========================================================================
+    // REPLACE WITH YOUR SUPABASE PROJECT URL & ANON PUBLIC KEY:
+    // =========================================================================
+    const SUPABASE_URL = 'https://ralrpzvvooqwadqayoin.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_0VTuuJTrMgZcx6_AKIpBzw_G0s9Yyv_';
+    const ADMIN_PIN = '2026';
+
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const SLICE_STYLES = [
+      { bg: '#D92B3A', text: '#FFFFFF' }, // Crimson Red
+      { bg: '#FFFFFF', text: '#0F172A' }, // Crisp White
+      { bg: '#14532D', text: '#FFFFFF' }  // Pine Green
+    ];
+
+    let liveState = {
+      settings: 'Budget: R50 | Date: 13 December 2026',
+      participants: []
+    };
+    let activeParticipant = null;
+    let currentWheelAngle = 0;
+    let isSpinning = false;
+    let audioCtx = null;
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => t.classList.add('hidden'), 3000);
+    }
+
+    async function loadDatabase(notify = false) {
+      try {
+        if (SUPABASE_URL.includes('YOUR_SUPABASE')) {
+          throw new Error('Add your SUPABASE_URL and SUPABASE_ANON_KEY in index.html first.');
+        }
+        const [{ data: rows, error: pErr }, { data: cfg, error: sErr }] = await Promise.all([
+          db.from('participants').select('*').order('id', { ascending: true }),
+          db.from('settings').select('*').eq('id', 1).single()
+        ]);
+        if (pErr) throw pErr;
+        if (sErr) throw sErr;
+
+        liveState.participants = rows || [];
+        liveState.settings = cfg?.info || 'Budget: R50 | Date: 13 December 2026';
+        document.getElementById('entrySettingsPill').textContent = liveState.settings;
+        document.getElementById('loadingBanner').classList.add('hidden');
+
+        if (notify) showToast('Synced with Supabase!');
+        if (!document.getElementById('adminView').classList.contains('hidden')) {
+          renderAdminTable();
+        }
+      } catch (err) {
+        document.getElementById('loadingBanner').innerHTML = `
+          <div class="text-2xl mb-2">⚠️</div>
+          <p class="text-sm font-bold text-[#D92B3A]">Supabase Setup Needed</p>
+          <p class="text-xs text-slate-600 mt-1">${err.message}</p>
+        `;
+      }
+    }
+
+    function switchView(view) {
+      document.getElementById('entryView').classList.add('hidden');
+      document.getElementById('wheelView').classList.add('hidden');
+      document.getElementById('adminView').classList.add('hidden');
+      document.getElementById('backToEntryBtn').classList.add('hidden');
+      document.getElementById('backToWheelFromAdminBtn').classList.add('hidden');
+
+      if (view === 'entry') {
+        document.getElementById('entryView').classList.remove('hidden');
+      } else if (view === 'wheel') {
+        document.getElementById('wheelView').classList.remove('hidden');
+        document.getElementById('backToEntryBtn').classList.remove('hidden');
+      } else if (view === 'admin') {
+        document.getElementById('adminView').classList.remove('hidden');
+        document.getElementById('backToWheelFromAdminBtn').classList.remove('hidden');
+        renderAdminTable();
+      }
+    }
+
+    async function handleCodeSubmit(e) {
+      e.preventDefault();
+      const code = document.getElementById('codeInput').value.trim().toUpperCase();
+      const errEl = document.getElementById('codeError');
+      const btn = document.getElementById('unlockBtn');
+
+      if (!code) return;
+      errEl.classList.add('hidden');
+      btn.disabled = true;
+      btn.textContent = 'Checking Code...';
+
+      await loadDatabase(false);
+      btn.disabled = false;
+      btn.textContent = 'Unlock My Wheel →';
+
+      const person = liveState.participants.find(p => p.code.toUpperCase() === code);
+      if (!person) {
+        errEl.textContent = 'Invalid Invite Code. Please check your message from the organizer.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      activeParticipant = person;
+      openWheelForParticipant(person);
+    }
+
+    function openWheelForParticipant(person) {
+      document.getElementById('participantNameBadge').textContent = person.name;
+      document.getElementById('participantFirstName').textContent = person.name.split(' ')[0];
+      document.getElementById('lockedCodeSpan').textContent = person.code;
+      document.getElementById('eventNotesDisplay').textContent = liveState.settings;
+
+      switchView('wheel');
+
+      const count = liveState.participants.length;
+      const sliceAngle = (2 * Math.PI) / count;
+      const targetIdx = liveState.participants.findIndex(
+        p => p.name.toLowerCase() === person.assigned_to.toLowerCase()
+      );
+
+      if (person.spun) {
+        currentWheelAngle = targetIdx >= 0 ? (-Math.PI / 2 - (targetIdx * sliceAngle + sliceAngle / 2)) : 0;
+        drawWheel(currentWheelAngle);
+        document.getElementById('wheelPromptTitle').innerHTML = `Welcome back, <span class="text-[#D92B3A]">${person.name}</span>`;
+        document.getElementById('wheelPromptSub').textContent = 'Your Secret Santa spin is already locked in our system.';
+        document.getElementById('spinActionArea').classList.add('hidden');
+        document.getElementById('recipientNameDisplay').textContent = person.assigned_to;
+        document.getElementById('resultCard').classList.remove('hidden');
+      } else {
+        currentWheelAngle = 0;
+        drawWheel(0);
+        document.getElementById('wheelPromptTitle').innerHTML = `Ready to Spin, <span class="text-[#D92B3A]">${person.name}</span>?`;
+        document.getElementById('wheelPromptSub').textContent = 'Click spin below. Once the wheel stops, your match locks permanently.';
+        document.getElementById('spinBtn').disabled = false;
+        document.getElementById('spinBtn').textContent = 'SPIN THE WHEEL 🎡';
+        document.getElementById('spinActionArea').classList.remove('hidden');
+        document.getElementById('resultCard').classList.add('hidden');
+      }
+    }
+
+    function returnToEntry() {
+      if (isSpinning) return;
+      activeParticipant = null;
+      document.getElementById('codeInput').value = '';
+      switchView('entry');
+    }
+
+    function exitAdminToWheel() {
+      if (activeParticipant) {
+        openWheelForParticipant(activeParticipant);
+      } else {
+        switchView('entry');
+      }
+    }
+
+    function drawWheel(rotation) {
+      const canvas = document.getElementById('wheelCanvas');
+      const ctx = canvas.getContext('2d');
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+      const radius = cx - 10;
+      const items = liveState.participants;
+      const count = items.length;
+      if (!count) return;
+      const arc = (2 * Math.PI) / count;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      for (let i = 0; i < count; i++) {
+        const startAngle = rotation + i * arc;
+        const endAngle = startAngle + arc;
+        const style = SLICE_STYLES[i % SLICE_STYLES.length];
+
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, radius, startAngle, endAngle);
+        ctx.closePath();
+        ctx.fillStyle = style.bg;
+        ctx.fill();
+
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#0F172A';
+        ctx.stroke();
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(startAngle + arc / 2);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = style.text;
+        ctx.font = '800 26px "Plus Jakarta Sans", sans-serif';
+        ctx.fillText(items[i].name, radius - 38, 9);
+        ctx.restore();
+      }
+    }
+
+    function playTick() {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(640, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(190, audioCtx.currentTime + 0.03);
+        gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.03);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.035);
+      } catch (e) {}
+    }
+
+    async function triggerSpin() {
+      if (isSpinning || !activeParticipant || activeParticipant.spun) return;
+      isSpinning = true;
+
+      const btn = document.getElementById('spinBtn');
+      btn.disabled = true;
+      btn.textContent = 'LOCKING SPIN...';
+
+      const timestamp = new Date().toLocaleString('en-ZA', {
+        day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
+      });
+
+      // Atomic conditional update: only succeeds if spun is still false
+      const { data: updated, error } = await db
+        .from('participants')
+        .update({ spun: true, spun_at: timestamp })
+        .eq('code', activeParticipant.code)
+        .eq('spun', false)
+        .select();
+
+      if (error) {
+        isSpinning = false;
+        btn.disabled = false;
+        btn.textContent = 'SPIN THE WHEEL 🎡';
+        alert('Error locking spin: ' + error.message);
+        return;
+      }
+
+      if (!updated || updated.length === 0) {
+        isSpinning = false;
+        await loadDatabase(false);
+        const latest = liveState.participants.find(p => p.code === activeParticipant.code);
+        if (latest) openWheelForParticipant(latest);
+        showToast('This code was already used and locked!');
+        return;
+      }
+
+      activeParticipant.spun = true;
+      activeParticipant.spun_at = timestamp;
+      btn.textContent = 'SPINNING...';
+
+      const count = liveState.participants.length;
+      const sliceAngle = (2 * Math.PI) / count;
+      const targetIdx = liveState.participants.findIndex(
+        p => p.name.toLowerCase() === activeParticipant.assigned_to.toLowerCase()
+      );
+
+      const desiredFinalMod = ((-Math.PI / 2 - (targetIdx * sliceAngle + sliceAngle / 2)) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+      const currentMod = ((currentWheelAngle % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+      let delta = desiredFinalMod - currentMod;
+      if (delta <= 0) delta += 2 * Math.PI;
+
+      const totalRotation = 6 * 2 * Math.PI + delta;
+      const startAngle = currentWheelAngle;
+      const duration = 5000;
+      const startTime = performance.now();
+      let lastSlice = -1;
+
+      function animate(now) {
+        const elapsed = now - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        const eased = 1 - Math.pow(1 - progress, 4);
+        currentWheelAngle = startAngle + totalRotation * eased;
+        drawWheel(currentWheelAngle);
+
+        const norm = ((-currentWheelAngle - Math.PI / 2) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+        const slice = Math.floor(norm / sliceAngle);
+        if (slice !== lastSlice) {
+          playTick();
+          lastSlice = slice;
+        }
+
+        if (progress < 1) {
+          requestAnimationFrame(animate);
+        } else {
+          isSpinning = false;
+          document.getElementById('spinActionArea').classList.add('hidden');
+          document.getElementById('recipientNameDisplay').textContent = activeParticipant.assigned_to;
+          document.getElementById('resultCard').classList.remove('hidden');
+          document.getElementById('wheelPromptTitle').innerHTML = `Match Locked, <span class="text-[#D92B3A]">${activeParticipant.name}</span>!`;
+          document.getElementById('wheelPromptSub').textContent = 'Your spin is permanently saved.';
+          if (typeof confetti === 'function') {
+            confetti({ particleCount: 95, spread: 75, origin: { y: 0.65 } });
+          }
+        }
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    // ORGANIZER CONTROLS
+    function openAdminModal() {
+      document.getElementById('pinInput').value = '';
+      document.getElementById('pinError').classList.add('hidden');
+      document.getElementById('pinModal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('pinInput').focus(), 50);
+    }
+
+    function closeAdminModal() {
+      document.getElementById('pinModal').classList.add('hidden');
+    }
+
+    async function verifyAdminPin(e) {
+      e.preventDefault();
+      if (document.getElementById('pinInput').value.trim() === ADMIN_PIN) {
+        closeAdminModal();
+        await loadDatabase(false);
+        switchView('admin');
+      } else {
+        document.getElementById('pinError').classList.remove('hidden');
+      }
+    }
+
+    function renderAdminTable() {
+      const total = liveState.participants.length;
+      const spun = liveState.participants.filter(p => p.spun).length;
+      document.getElementById('statTotal').textContent = total;
+      document.getElementById('statSpun').textContent = spun;
+      document.getElementById('statPending').textContent = total - spun;
+      document.getElementById('adminSettingsInput').value = liveState.settings;
+
+      const tbody = document.getElementById('rosterTableBody');
+      tbody.innerHTML = liveState.participants.map(p => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-3.5 px-3 font-extrabold text-slate-900">${p.name}</td>
+          <td class="py-3.5 px-3">
+            <span class="font-mono text-xs px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-slate-800 font-bold tracking-wider">
+              ${p.code}
+            </span>
+          </td>
+          <td class="py-3.5 px-3">
+            ${p.spun
+              ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#14532D]/10 text-[#14532D]">🔒 Locked (${p.spun_at || 'Done'})</span>`
+              : `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">⏳ Pending</span>`
+            }
+          </td>
+          <td class="py-3.5 px-3 font-bold text-[#D92B3A]">→ 🎁 ${p.assigned_to}</td>
+          <td class="py-3.5 px-3 text-right">
+            <button onclick="copyInvite('${p.code}')" class="px-3 py-1.5 rounded-xl bg-[#14532D] hover:bg-[#0f3f22] text-white text-xs font-bold transition">
+              📋 Copy Invite
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function copyInvite(code) {
+      const p = liveState.participants.find(x => x.code === code);
+      if (!p) return;
+      const siteUrl = window.location.origin;
+      const msg = `🎅 *Secret Santa 2026*\nHi ${p.name}! Open our Secret Santa wheel here:\n${siteUrl}\n\n🔑 Your Master Invite Code: *${p.code}*\n\n${liveState.settings}\n_(You get 1 spin only—once spun, your match locks!)_`;
+      navigator.clipboard?.writeText(msg);
+      showToast(`Copied invite for ${p.name} (${p.code})`);
+    }
+
+    function copyMasterList() {
+      const lines = liveState.participants.map(
+        p => `${p.name} [${p.code}] → ${p.assigned_to} (${p.spun ? 'Locked ' + p.spun_at : 'Pending'})`
+      );
+      navigator.clipboard?.writeText(`Secret Santa 2026 — Master Roster\n${liveState.settings}\n\n` + lines.join('\n'));
+      showToast('Master roster copied!');
+    }
+
+    async function saveSettingsDb() {
+      const newVal = document.getElementById('adminSettingsInput').value.trim();
+      if (!newVal) return;
+      const { error } = await db.from('settings').update({ info: newVal }).eq('id', 1);
+      if (error) {
+        alert('Error saving settings: ' + error.message);
+        return;
+      }
+      liveState.settings = newVal;
+      document.getElementById('entrySettingsPill').textContent = newVal;
+      showToast('Saved to database! All invites updated.');
+    }
+
+    async function resetAllSpinsDb() {
+      if (!confirm('Reset all 13 spins back to Pending in Supabase?')) return;
+      const { error } = await db.from('participants').update({ spun: false, spun_at: '' }).gt('id', 0);
+      if (error) {
+        alert('Reset error: ' + error.message);
+        return;
+      }
+      await loadDatabase(false);
+      showToast('All 13 spins reset to Pending!');
+    }
+
+    (async function init() {
+      await loadDatabase(false);
+      if (liveState.participants.length > 0) {
+        switchView('entry');
+      }
+    })();
+  </script>
+</body>
+</html>
