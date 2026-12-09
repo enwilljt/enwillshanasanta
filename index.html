@@ -398,11 +398,11 @@
 
       const count = liveState.participants.length;
       const sliceAngle = (2 * Math.PI) / count;
-      const targetIdx = liveState.participants.findIndex(
-        p => p.name.toLowerCase() === person.assigned_to.toLowerCase()
-      );
 
-      if (person.spun) {
+      if (person.spun && person.assigned_to) {
+        const targetIdx = liveState.participants.findIndex(
+          p => p.name.toLowerCase() === person.assigned_to.toLowerCase()
+        );
         currentWheelAngle = targetIdx >= 0 ? (-Math.PI / 2 - (targetIdx * sliceAngle + sliceAngle / 2)) : 0;
         drawWheel(currentWheelAngle);
         document.getElementById('wheelPromptTitle').innerHTML = `Welcome back, <span class="text-[#D92B3A]">${person.name}</span>`;
@@ -507,13 +507,11 @@
         day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
       });
 
-      // Atomic conditional update: only succeeds if spun is still false
-      const { data: updated, error } = await db
-        .from('participants')
-        .update({ spun: true, spun_at: timestamp })
-        .eq('code', activeParticipant.code)
-        .eq('spun', false)
-        .select();
+      // Atomic randomized draw + lock inside Postgres RPC
+      const { data: rpcRows, error } = await db.rpc('spin_wheel', {
+        p_code: activeParticipant.code,
+        p_spun_at: timestamp
+      });
 
       if (error) {
         isSpinning = false;
@@ -523,7 +521,8 @@
         return;
       }
 
-      if (!updated || updated.length === 0) {
+      const result = Array.isArray(rpcRows) ? rpcRows[0] : rpcRows;
+      if (!result || !result.just_spun) {
         isSpinning = false;
         await loadDatabase(false);
         const latest = liveState.participants.find(p => p.code === activeParticipant.code);
@@ -532,15 +531,20 @@
         return;
       }
 
+      activeParticipant.assigned_to = result.assigned_to;
       activeParticipant.spun = true;
-      activeParticipant.spun_at = timestamp;
+      activeParticipant.spun_at = result.spun_at || timestamp;
+      const stateIdx = liveState.participants.findIndex(p => p.code === activeParticipant.code);
+      if (stateIdx >= 0) {
+        liveState.participants[stateIdx] = { ...liveState.participants[stateIdx], ...activeParticipant };
+      }
       btn.textContent = 'SPINNING...';
 
       const count = liveState.participants.length;
       const sliceAngle = (2 * Math.PI) / count;
-      const targetIdx = liveState.participants.findIndex(
+      const targetIdx = Math.max(0, liveState.participants.findIndex(
         p => p.name.toLowerCase() === activeParticipant.assigned_to.toLowerCase()
-      );
+      ));
 
       const desiredFinalMod = ((-Math.PI / 2 - (targetIdx * sliceAngle + sliceAngle / 2)) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
       const currentMod = ((currentWheelAngle % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
@@ -631,7 +635,9 @@
               : `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">⏳ Pending</span>`
             }
           </td>
-          <td class="py-3.5 px-3 font-bold text-[#D92B3A]">→ 🎁 ${p.assigned_to}</td>
+          <td class="py-3.5 px-3 font-bold ${p.spun && p.assigned_to ? 'text-[#D92B3A]' : 'text-slate-400 italic font-medium'}">
+            ${p.spun && p.assigned_to ? `→ 🎁 ${p.assigned_to}` : '🎲 Hidden until spin'}
+          </td>
           <td class="py-3.5 px-3 text-right">
             <button onclick="copyInvite('${p.code}')" class="px-3 py-1.5 rounded-xl bg-[#14532D] hover:bg-[#0f3f22] text-white text-xs font-bold transition">
               📋 Copy Invite
@@ -652,7 +658,7 @@
 
     function copyMasterList() {
       const lines = liveState.participants.map(
-        p => `${p.name} [${p.code}] → ${p.assigned_to} (${p.spun ? 'Locked ' + p.spun_at : 'Pending'})`
+        p => `${p.name} [${p.code}] → ${p.spun && p.assigned_to ? p.assigned_to : 'Not drawn yet'} (${p.spun ? 'Locked ' + p.spun_at : 'Pending'})`
       );
       navigator.clipboard?.writeText(`Secret Santa 2026 — Master Roster\n${liveState.settings}\n\n` + lines.join('\n'));
       showToast('Master roster copied!');
@@ -672,14 +678,15 @@
     }
 
     async function resetAllSpinsDb() {
-      if (!confirm('Reset all 13 spins back to Pending in Supabase?')) return;
-      const { error } = await db.from('participants').update({ spun: false, spun_at: '' }).gt('id', 0);
+      const total = liveState.participants.length;
+      if (!confirm(`Reset all ${total} spins & clear drawn matches back to Pending in Supabase?`)) return;
+      const { error } = await db.from('participants').update({ spun: false, spun_at: '', assigned_to: '' }).gt('id', 0);
       if (error) {
         alert('Reset error: ' + error.message);
         return;
       }
       await loadDatabase(false);
-      showToast('All 13 spins reset to Pending!');
+      showToast(`All ${total} spins reset & cleared!`);
     }
 
     (async function init() {
