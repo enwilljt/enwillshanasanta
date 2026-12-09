@@ -709,9 +709,9 @@
       const p = liveState.participants.find(x => x.code === code);
       if (!p) return;
       const siteUrl = window.location.origin;
-      const msg = `🎅 *Secret Santa 2026*\nHi ${p.name}! Open our Secret Santa wheel here:\n${siteUrl}\n\n🔑 Your Master Invite Code: *${p.code}*\n\n${liveState.settings}\n_(You get 1 spin only—once spun, your match locks!)_`;
+      const msg = `🎅🎄 *IS FESTIVE!* 🎄🎅\n\nHi *${p.name}*! Time for our *Secret Santa 2026* official draw! 🎁✨\n\n👉 *Spin the wheel here:*\n${siteUrl}\n\n🔑 *Your Personal Invite Code:* *${p.code}*\n\n*How to play:*\n1. Open the link above 🔗\n2. Type in your personal Invite Code 🔑\n3. Tap *SPIN THE WHEEL* to reveal your match! 🎡\n\n*The Rules:*\n• 🔒 *1 spin only:* Once the wheel stops, your match locks permanently—no redos!\n• 💰📅 ${liveState.settings}\n• 🤫 *Keep it secret:* Don't spoil who you drew until the big reveal!\n\nHappy spinning & Merry Christmas! 🥂🎁`;
       navigator.clipboard?.writeText(msg);
-      showToast(`Copied invite for ${p.name} (${p.code})`);
+      showToast(`Copied festive invite for ${p.name} (${p.code})`);
     }
 
     function copyMasterList() {
